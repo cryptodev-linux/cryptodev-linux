@@ -175,6 +175,15 @@ __crypto_run_zc(struct csession *ses_ptr, struct kernel_crypt_op *kcop)
 		return __crypto_run_std(ses_ptr, cop);
 	}
 
+	// if the src and dst are the same we need to clear the size otherwise
+	// the crypto api will iterate through the scatterlist causing a NULL
+	// pointer dereference and same issue if only one pointer is initialized
+	if (src_sg == dst_sg) {
+		cop->len = 0;
+	} else if ((src_sg && !dst_sg) || (!src_sg && dst_sg)) {
+		return 0;
+	}
+
 	ret = hash_n_crypt(ses_ptr, cop, src_sg, dst_sg, cop->len);
 
 	release_user_pages(ses_ptr);
@@ -190,7 +199,10 @@ int crypto_run(struct fcrypt *fcr, struct kernel_crypt_op *kcop)
 	if (unlikely(cop->op != COP_ENCRYPT && cop->op != COP_DECRYPT)) {
 		ddebug(1, "invalid operation op=%u", cop->op);
 		return -EINVAL;
-	}
+	} else if (kcop->task != current || kcop->mm != current->mm) {
+		ddebug(1, "Yuo cannot call crypto_run from a different task/mm");
+		return -EINVAL;
+	} // avoid UAF by checking task and mm above
 
 	/* this also enters ses_ptr->sem */
 	ses_ptr = crypto_get_session_by_sid(fcr, cop->ses);

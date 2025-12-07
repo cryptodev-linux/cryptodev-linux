@@ -517,7 +517,7 @@ crypto_copy_hash_state(struct fcrypt *fcr, uint32_t dst_sid, uint32_t src_sid)
 		     src_sid, dst_sid);
 		return ret;
 	}
-
+	
 	ret = cryptodev_hash_copy(&dst_ses->hdata, &src_ses->hdata);
 	crypto_put_session(src_ses);
 	crypto_put_session(dst_ses);
@@ -922,8 +922,13 @@ cryptodev_ioctl(struct file *filp, unsigned int cmd, unsigned long arg_)
 
 	if (unlikely(!pcr))
 		BUG();
+	if (unlikely(!arg_))
+		return -EINVAL;
 
 	fcr = &pcr->fcrypt;
+
+	if (unlikely(!fcr))
+		return -EINVAL;
 
 	switch (cmd) {
 	case CIOCASYMFEAT:
